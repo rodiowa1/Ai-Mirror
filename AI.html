@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Mirror Neuro Pro + Reset</title>
+    <style>
+        body { background: #0a0a0a; color: #00d4ff; font-family: 'Segoe UI', Tahoma, sans-serif; display: flex; flex-direction: column; height: 100vh; margin: 0; overflow: hidden; }
+        #header { padding: 10px 20px; background: #111; display: flex; justify-content: flex-end; gap: 10px; border-bottom: 1px solid #222; }
+        #chat { flex: 1; overflow-y: auto; padding: 25px; scroll-behavior: smooth; }
+        #input-area { padding: 20px; display: flex; gap: 15px; background: #111; border-top: 1px solid #222; }
+        input { flex: 1; background: #000; border: 1px solid #00d4ff; color: #fff; padding: 12px; border-radius: 5px; outline: none; }
+        
+        button { background: #00d4ff; color: #000; border: none; padding: 10px 20px; cursor: pointer; font-weight: bold; border-radius: 5px; transition: 0.3s; }
+        button:hover { background: #fff; box-shadow: 0 0 15px #00d4ff; }
+        
+        .btn-reset { background: #ff4141; color: #fff; }
+        .btn-reset:hover { background: #fff; color: #ff4141; box-shadow: 0 0 15px #ff4141; }
+
+        .user { color: #888; margin-bottom: 15px; text-align: right; }
+        .ai { color: #00d4ff; margin-bottom: 25px; line-height: 1.5; background: rgba(0, 212, 255, 0.05); padding: 10px; border-radius: 8px; border-left: 3px solid #00d4ff; }
+        .thinking { font-style: italic; opacity: 0.5; color: #555; margin-bottom: 10px; padding-left: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="header">
+    <button class="btn-reset" onclick="resetMemory()">СТЕРЕТЬ ПАМЯТЬ</button>
+    <button onclick="toggleFullScreen()">ПОЛНЫЙ ЭКРАН</button>
+</div>
+
+<div id="chat"></div>
+<div id="input-area">
+    <input type="text" id="userInput" placeholder="Напиши что-нибудь..." autocomplete="off">
+    <button onclick="sendMessage()">ОТПРАВИТЬ</button>
+</div>
+
+<script>
+    // Загрузка памяти
+    let brain = JSON.parse(localStorage.getItem('ai_v2_data')) || {
+        chains: {}, 
+        style: {
+            avgLength: 20,
+            aggressive: 0,
+            vocab: []
+        }
+    };
+
+    const chat = document.getElementById('chat');
+    const input = document.getElementById('userInput');
+
+    // Функция очистки
+    function resetMemory() {
+        if (confirm("Ты уверен, что хочешь стереть личность ИИ? Он всё забудет.")) {
+            localStorage.removeItem('ai_v2_data');
+            location.reload();
+        }
+    }
+
+    // Полноэкранный режим
+    function toggleFullScreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen();
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+        }
+    }
+
+    async function sendMessage() {
+        const text = input.value.trim();
+        if (!text) return;
+
+        appendMessage('Вы', text, 'user');
+        train(text);
+        
+        const thinkingMsg = document.createElement('div');
+        thinkingMsg.className = 'thinking';
+        thinkingMsg.innerHTML = `Синхронизация сознания...`;
+        chat.appendChild(thinkingMsg);
+        chat.scrollTop = chat.scrollHeight;
+
+        await new Promise(r => setTimeout(r, 700)); 
+        chat.removeChild(thinkingMsg);
+
+        const response = generateText(text);
+        appendMessage('AI-Mirror', response, 'ai');
+        
+        input.value = '';
+    }
+
+    function train(text) {
+        const words = text.toLowerCase().split(/\s+/);
+        for (let i = 0; i < words.length - 1; i++) {
+            let current = words[i];
+            let next = words[i+1];
+            if (!brain.chains[current]) brain.chains[current] = [];
+            brain.chains[current].push(next);
+        }
+        brain.style.avgLength = (brain.style.avgLength + text.length) / 2;
+        if (text.includes('!')) brain.style.aggressive++;
+        words.forEach(w => {
+            if (!brain.style.vocab.includes(w)) brain.style.vocab.push(w);
+        });
+        localStorage.setItem('ai_v2_data', JSON.stringify(brain));
+    }
+
+    function generateText(input) {
+        const words = input.toLowerCase().split(/\s+/);
+        let startWord = words.find(w => brain.chains[w]) || 
+                        brain.style.vocab[Math.floor(Math.random() * brain.style.vocab.length)];
+        
+        if (!startWord) return "Моя память пуста. Дай мне пищу для ума.";
+
+        let result = [startWord];
+        let current = startWord;
+        const limit = Math.floor(Math.random() * 8) + 4; 
+
+        for (let i = 0; i < limit; i++) {
+            let nextWords = brain.chains[current];
+            if (!nextWords) break;
+            let next = nextWords[Math.floor(Math.random() * nextWords.length)];
+            result.push(next);
+            current = next;
+        }
+
+        return result.join(' ') + (brain.style.aggressive > 5 ? "!" : "...");
+    }
+
+    function appendMessage(sender, text, className) {
+        const msg = document.createElement('div');
+        msg.className = className;
+        msg.innerHTML = `<strong>${sender}:</strong> <br>${text}`;
+        chat.appendChild(msg);
+        chat.scrollTop = chat.scrollHeight;
+    }
+
+    input.addEventListener("keypress", (e) => { if (e.key === "Enter") sendMessage(); });
+</script>
+
+</body>
+</html>
